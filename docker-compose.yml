@@ -1,0 +1,52 @@
+services:
+  primary-postgres:
+    build:
+      context: .
+      dockerfile: ./primary/Dockerfile
+    container_name: primary-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: chinook
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - primary_data:/var/lib/postgresql/data
+      - wal_archive:/var/lib/postgresql/archive
+    networks:
+      - postgres-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  standby-postgres:
+    build: ./standby
+    container_name: standby-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      PGDATA: /var/lib/postgresql/data/pgdata
+      PRIMARY_HOST: primary-postgres
+      PRIMARY_PORT: 5432
+    ports:
+      - "5433:5432"
+    volumes:
+      - standby_data:/var/lib/postgresql/data
+      - wal_archive:/var/lib/postgresql/archive
+    networks:
+      - postgres-network
+    depends_on:
+      primary-postgres:
+        condition: service_healthy
+
+volumes:
+  primary_data:
+  standby_data:
+  wal_archive:
+
+networks:
+  postgres-network:
+    driver: bridge
